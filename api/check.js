@@ -6,7 +6,7 @@ module.exports = async function handler(req, res) {
   try {
     const { format, title, prompt, text, passcode } = req.body || {};
 
-    // 1. Verify Class Passcode (if configured in Vercel Environment Variables)
+    // 1. Verify Class Passcode
     const requiredPasscode = (process.env.CLASS_PASSCODE || '').trim();
     if (requiredPasscode && (passcode || '').trim() !== requiredPasscode) {
       return res.status(401).json({
@@ -26,7 +26,7 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Please enter your writing text before checking.' });
     }
 
-    // 3. Deterministic word count (body text only, excluding separate title)
+    // 3. Deterministic word count (body text only)
     const words = text.trim().split(/\s+/).filter(Boolean);
     const wordCount = words.length;
 
@@ -50,10 +50,16 @@ UNIVERSAL RULES:
 3. Explanation language: Always write all feedback and explanations in clear, encouraging, B2-friendly English.
 4. Required 5 Grammar Structures (must check all 5 in EVERY format):
    - Modal verbs (e.g., should, must, might, could, ought to, have to)
-   - Reported speech (e.g., said that..., told me that..., asked if..., experts claim that...)
+   - Reported speech (e.g., said that..., told me that..., experts agree/argue/claim that..., they say that...)
    - Relative clauses (e.g., who, which, that, where, whose)
-   - Passive voice (e.g., is made, was built, has been shown, should be banned)
-   - Conditional sentences (e.g., If..., unless..., would/could/might...)
+   - Passive voice (e.g., is made, are encouraged, could be resolved, should be banned)
+   - Conditional sentences (e.g., If..., unless..., provided that... with a result clause)
+
+CRITICAL ACCURACY RULES FOR GRAMMAR CHECKLIST:
+- NEVER invent, rewrite, or imagine an example sentence that the student did not actually write.
+- Every string in "examples" MUST be an EXACT, word-for-word quote copied directly from the student's text (or its minor spelling-corrected version).
+- If the student did NOT actually use a structure in their text, you MUST set "found": false, "examples": [], and provide a minimal-change suggestion in "missingSuggestion" wrapping ONLY the newly added words in <RED>...</RED> tags.
+- Your "scores.grammar" score and feedback MUST 100% match your "grammarChecklist". If a structure is marked "found": true, do NOT say it is missing in the grammar feedback. If it is "found": false, you MUST mention it is missing and reduce the grammar score accordingly.
 
 SELECTED FORMAT: ${format}
 FORMAT RULES: ${selectedRule}
@@ -63,20 +69,12 @@ SCORING RULES (5 criteria, each scored 0 to 5):
 - wordCount: 5 if within 150-180 words; 4 if slightly outside (140-149 or 181-190); 3 if moderately outside (130-139 or 191-205); 2 or lower if far outside.
 - tone: 5 if tone, register, and contraction usage match the format rules; reduce for tone slips or inappropriate contractions.
 - vocabulary: 5 if B2-level, task-appropriate, varied with minimal repetition; reduce for repetition, basic A2/B1 phrasing, or wrong word choices.
-- grammar: 5 if ALL 5 target grammar structures are present and used accurately with almost no errors; reduce if any of the 5 structures is missing OR if there are grammar/spelling corrections.
+- grammar: 5 if ALL 5 target grammar structures are "found": true and used accurately with almost no errors; reduce by at least 1 point for each missing structure ("found": false) or for grammar/spelling errors.
 
 OUTPUT FORMAT:
-Return ONLY a valid JSON object matching this exact schema (no markdown code fences, no extra text):
+Return ONLY a valid JSON object matching this exact schema (no markdown code fences, no extra text). Generate "correctedText", "corrections", and "grammarChecklist" FIRST so that "scores" is 100% consistent with them:
 {
-  "scores": {
-    "format": { "score": 4, "feedback": "B2-friendly explanation..." },
-    "wordCount": { "score": 5, "feedback": "B2-friendly explanation..." },
-    "tone": { "score": 4, "feedback": "B2-friendly explanation..." },
-    "vocabulary": { "score": 4, "feedback": "B2-friendly explanation..." },
-    "grammar": { "score": 3, "feedback": "B2-friendly explanation..." }
-  },
-  "overallFeedback": "2-3 sentences of encouraging, actionable B2-friendly summary advice.",
-  "correctedText": "The full corrected body text with spelling and grammar fixed (keep the student's ideas and structure).",
+  "correctedText": "The full corrected body text with spelling and grammar fixed (keep the student's exact ideas and structure; do NOT add missing grammar structures here).",
   "corrections": [
     {
       "original": "exact wrong phrase from student text",
@@ -88,39 +86,43 @@ Return ONLY a valid JSON object matching this exact schema (no markdown code fen
     {
       "structure": "Modal verbs",
       "found": true,
-      "examples": ["exact short phrase from correctedText"],
+      "examples": ["exact quote from text"],
       "missingSuggestion": ""
     },
     {
       "structure": "Reported speech",
-      "found": false,
-      "examples": [],
-      "missingSuggestion": "In paragraph 2, you could change '...' to '... <RED>experts say that...</RED>'."
+      "found": true,
+      "examples": ["exact quote from text"],
+      "missingSuggestion": ""
     },
     {
       "structure": "Relative clauses",
       "found": true,
-      "examples": ["exact short phrase from correctedText"],
+      "examples": ["exact quote from text"],
       "missingSuggestion": ""
     },
     {
       "structure": "Passive voice",
       "found": true,
-      "examples": ["exact short phrase from correctedText"],
+      "examples": ["exact quote from text"],
       "missingSuggestion": ""
     },
     {
       "structure": "Conditional sentences",
       "found": false,
       "examples": [],
-      "missingSuggestion": "In paragraph 4, you could add: '<RED>If more people did this, the problem would improve.</RED>'"
+      "missingSuggestion": "In paragraph 4, you could add: '<RED>If schools limited hours, students would benefit more.</RED>'"
     }
-  ]
-}
-IMPORTANT:
-- List "corrections" in the exact order they appear in the text.
-- For "grammarChecklist", always return all 5 structures in the exact order above.
-- If a structure is missing ("found": false), provide a minimal-change suggestion in "missingSuggestion" wrapping the newly inserted words in <RED>...</RED> tags.`;
+  ],
+  "scores": {
+    "format": { "score": 4, "feedback": "B2-friendly explanation..." },
+    "wordCount": { "score": 5, "feedback": "B2-friendly explanation..." },
+    "tone": { "score": 4, "feedback": "B2-friendly explanation..." },
+    "vocabulary": { "score": 4, "feedback": "B2-friendly explanation..." },
+    "grammar": { "score": 3, "feedback": "Must match grammarChecklist above." }
+  },
+  "overallFeedback": "2-3 sentences of encouraging, actionable B2-friendly summary advice."
+}`;
 
     const userContent = `Format: ${format}
 Title: ${title ? title : '(None provided)'}
@@ -130,7 +132,8 @@ Exact Body Word Count: ${wordCount}
 Student Text:
 ${text}`;
 
-const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+
     const geminiRes = await fetch(geminiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -138,7 +141,7 @@ const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemin
         system_instruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: 'user', parts: [{ text: userContent }] }],
         generationConfig: {
-          temperature: 0.2,
+          temperature: 0.1,
           responseMimeType: 'application/json'
         }
       })
@@ -186,4 +189,4 @@ const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemin
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Unexpected server error.' });
   }
-}
+};
