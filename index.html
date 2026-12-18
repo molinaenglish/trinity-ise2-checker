@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trinity ISE II (B2) Writing Checker</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --pass-bg: #dcfce7;
+      --pass-text: #166534;
+      --fail-bg: #fee2e2;
+      --fail-text: #991b1b;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: white;
+      padding: 1.5rem 1rem;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+    header p { margin: 0; opacity: 0.9; font-size: 0.95rem; }
+    .container {
+      max-width: 1000px;
+      margin: 1.5rem auto 3rem;
+      padding: 0 1rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .col { flex: 1; min-width: 240px; }
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 0.9rem;
+      margin-bottom: 0.35rem;
+    }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; }
+    .guide-banner {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      color: #1e3a8a;
+      margin: 0.75rem 0 1rem;
+    }
+    .meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.4rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .wc-badge {
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .wc-ok { background: var(--pass-bg); color: var(--pass-text); }
+    .wc-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .wc-bad { background: var(--fail-bg); color: var(--fail-text); }
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 0.7rem 1.25rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .error-box {
+      background: var(--fail-bg);
+      color: var(--fail-text);
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      margin-top: 1rem;
+      display: none;
+      font-weight: 500;
+    }
+    .result-banner {
+      padding: 1.25rem;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .result-pass { background: var(--pass-bg); color: var(--pass-text); border: 1px solid #86efac; }
+    .result-fail { background: var(--fail-bg); color: var(--fail-text); border: 1px solid #fca5a5; }
+    .verdict { font-size: 1.5rem; font-weight: 800; }
+    .scores-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1.25rem;
+    }
+    .score-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem;
+      background: #fff;
+    }
+    .score-card.low { border-color: #fca5a5; background: #fff5f5; }
+    .score-header {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+    .score-num { font-size: 1.1rem; }
+    .score-fb { font-size: 0.84rem; color: var(--muted); }
+    .side-by-side {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 720px) {
+      .side-by-side { grid-template-columns: 1fr; }
+    }
+    .text-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      white-space: pre-wrap;
+      font-size: 0.95rem;
+    }
+    .correction-item {
+      border-bottom: 1px solid var(--border);
+      padding: 0.6rem 0;
+      font-size: 0.92rem;
+    }
+    .correction-item:last-child { border-bottom: none; }
+    .del { color: #b91c1c; text-decoration: line-through; background: #fee2e2; padding: 0 3px; border-radius: 3px; }
+    .ins { color: #15803d; font-weight: 600; background: #dcfce7; padding: 0 3px; border-radius: 3px; }
+    .grammar-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 0.65rem;
+    }
+    .grammar-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+    }
+    .tag-ok { background: var(--pass-bg); color: var(--pass-text); padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.8rem; }
+    .tag-miss { background: var(--fail-bg); color: var(--fail-text); padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.8rem; }
+    .red-insert { color: #dc2626; font-weight: 700; }
+    .hl-0 { background: #dbeafe; border-bottom: 2px solid #2563eb; padding: 0 2px; border-radius: 3px; }
+    .hl-1 { background: #dcfce7; border-bottom: 2px solid #16a34a; padding: 0 2px; border-radius: 3px; }
+    .hl-2 { background: #f3e8ff; border-bottom: 2px solid #9333ea; padding: 0 2px; border-radius: 3px; }
+    .hl-3 { background: #ffedd5; border-bottom: 2px solid #ea580c; padding: 0 2px; border-radius: 3px; }
+    .hl-4 { background: #fce7f3; border-bottom: 2px solid #db2777; padding: 0 2px; border-radius: 3px; }
+    .legend { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.75rem; font-size: 0.82rem; }
+    #results { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Trinity ISE II (B2) Writing Checker</h1>
+    <p>Instant corrections, 5-point grammar checklist &amp; Pass/Fail rubric feedback</p>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <div class="row">
+        <div class="col">
+          <label for="passcode">Class Passcode</label>
+          <input type="password" id="passcode" placeholder="Enter your teacher's class passcode" />
+        </div>
+        <div class="col">
+          <label for="format">Writing Format</label>
+          <select id="format">
+            <option value="Essay">Essay</option>
+            <option value="Article">Article</option>
+            <option value="Review">Review</option>
+            <option value="Report">Report</option>
+            <option value="Formal Email">Formal Email</option>
+            <option value="Informal Email">Informal Email</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="formatGuide" class="guide-banner"></div>
+
+      <div id="titleGroup" style="margin-bottom: 0.85rem;">
+        <label for="title">Title (excluded from word count)</label>
+        <input type="text" id="title" placeholder="Enter your title here..." />
+      </div>
+
+      <div style="margin-bottom: 0.85rem;">
+        <label for="prompt">Exam Task Prompt (optional, recommended)</label>
+        <textarea id="prompt" rows="2" placeholder="Paste the exam question / prompt here so the checker can verify you answered all points..."></textarea>
+      </div>
+
+      <div>
+        <label for="writing">Your Writing (Target: 150–180 words)</label>
+        <textarea id="writing" rows="10" placeholder="Paste or type your writing here..."></textarea>
+        <div class="meta-bar">
+          <span>Target: 150–180 words (body text only)</span>
+          <span id="wordCountBadge" class="wc-badge wc-warn">0 words</span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="checkBtn" class="btn-primary">Check Writing</button>
+        <button id="sampleBtn" class="btn-secondary" type="button">Load Sample Essay</button>
+        <button id="clearBtn" class="btn-secondary" type="button">Clear</button>
+      </div>
+
+      <div id="errorBox" class="error-box"></div>
+    </div>
+
+    <div id="results">
+      <div id="resultBanner" class="result-banner"></div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">5-Criteria Scoreboard (Need at least 3/5 in EVERY category to PASS)</h3>
+        <div id="scoresGrid" class="scores-grid"></div>
+        <p id="overallFeedback" style="margin-bottom:0; color: var(--muted);"></p>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Side-by-Side Comparison &amp; Grammar Highlights</h3>
+        <div class="legend">
+          <span class="hl-0">Modal verbs</span>
+          <span class="hl-1">Reported speech</span>
+          <span class="hl-2">Relative clauses</span>
+          <span class="hl-3">Passive voice</span>
+          <span class="hl-4">Conditionals</span>
+        </div>
+        <div class="side-by-side">
+          <div>
+            <label>Your Original Text</label>
+            <div id="originalOut" class="text-box"></div>
+          </div>
+          <div>
+            <label>Corrected Text (with Grammar Highlights)</label>
+            <div id="correctedOut" class="text-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Spelling &amp; Grammar Corrections (In Order)</h3>
+        <div id="correctionsList"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">5-Point ISE II Grammar Checklist</h3>
+        <div id="grammarList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GUIDES = {
+      'Essay': {
+        showTitle: true,
+        text: 'Essay: 1 title + 4 paragraphs (Intro, Content Point 1, Content Point 2, Conclusion/Opinion). Formal or semi-formal tone. Avoid contractions.'
+      },
+      'Article': {
+        showTitle: true,
+        text: 'Article: 1 catchy title + 4 paragraphs (Intro, Content Point 1, Content Point 2, Conclusion/Opinion). Semi-formal tone (some contractions OK).'
+      },
+      'Review': {
+        showTitle: true,
+        text: 'Review: 1 title + 4 paragraphs (Intro, Content Point 1, Content Point 2, Conclusion with a clear recommendation). Semi-formal tone (some contractions OK).'
+      },
+      'Report': {
+        showTitle: false,
+        text: 'Report: NO general title. 4 paragraphs, and EACH paragraph needs its own heading. Bullet points are OK. Formal tone — NO contractions.'
+      },
+      'Formal Email': {
+        showTitle: false,
+        text: 'Formal Email: NO title. Include formal salutation, standard formal opening & closing lines, and formal sign-off. Formal tone — NO contractions.'
+      },
+      'Informal Email': {
+        showTitle: false,
+        text: 'Informal Email: NO title. Include informal salutation, standard informal opening & closing lines, and informal sign-off. Informal tone — contractions are encouraged.'
+      }
+    };
+
+    const formatEl = document.getElementById('format');
+    const guideEl = document.getElementById('formatGuide');
+    const titleGroup = document.getElementById('titleGroup');
+    const titleEl = document.getElementById('title');
+    const promptEl = document.getElementById('prompt');
+    const writingEl = document.getElementById('writing');
+    const wcBadge = document.getElementById('wordCountBadge');
+    const passcodeEl = document.getElementById('passcode');
+    const checkBtn = document.getElementById('checkBtn');
+    const errorBox = document.getElementById('errorBox');
+    const resultsEl = document.getElementById('results');
+
+    // Remember passcode locally so students don't retype it every time
+    passcodeEl.value = localStorage.getItem('ise2_passcode') || '';
+    passcodeEl.addEventListener('input', () => {
+      localStorage.setItem('ise2_passcode', passcodeEl.value);
+    });
+
+    function updateFormatUI() {
+      const g = GUIDES[formatEl.value];
+      guideEl.textContent = g.text;
+      titleGroup.style.display = g.showTitle ? 'block' : 'none';
+      if (!g.showTitle) titleEl.value = '';
+    }
+
+    function updateWordCount() {
+      const words = writingEl.value.trim().split(/\s+/).filter(Boolean).length;
+      wcBadge.textContent = `${words} word${words === 1 ? '' : 's'}`;
+      wcBadge.className = 'wc-badge ' + (words >= 150 && words <= 180 ? 'wc-ok' : (words >= 135 && words <= 195 ? 'wc-warn' : 'wc-bad'));
+    }
+
+    formatEl.addEventListener('change', updateFormatUI);
+    writingEl.addEventListener('input', updateWordCount);
+    updateFormatUI();
+    updateWordCount();
+
+    document.getElementById('sampleBtn').addEventListener('click', () => {
+      formatEl.value = 'Essay';
+      updateFormatUI();
+      titleEl.value = 'Should teenagers have part-time jobs?';
+      promptEl.value = 'Write an essay about whether teenagers should have part-time jobs while studying, discussing the advantages and disadvantages and giving your opinion.';
+      writingEl.value = `Nowadays, many teenagers decide to get a part-time job while they are still at school. Although some people believe this is a great opportunity, others think it can negatively affect their studies.
+
+On the one hand, having a job teaches young people valuable skills which they will need in the future. For example, my teacher said that students who work often manage their time better. Furthermore, teenagers can earn their own money, so they should learn how to be more independent and responsible.
+
+On the other hand, working too many hours can be very stressful. Homework and exams might be neglected when students feel exhausted after a long shift. In addition, less free time is spent with family and friends, which can affect their social life.
+
+In conclusion, I strongly believe that part-time jobs are beneficial for teenagers, as long as their working hours are limited during the school week.`;
+      updateWordCount();
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      titleEl.value = '';
+      promptEl.value = '';
+      writingEl.value = '';
+      errorBox.style.display = 'none';
+      resultsEl.style.display = 'none';
+      updateWordCount();
+    });
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function highlightGrammar(text, checklist) {
+      let html = escapeHtml(text);
+      (checklist || []).forEach((item, idx) => {
+        if (!item.found || !Array.isArray(item.examples)) return;
+        item.examples.forEach((ex) => {
+          if (!ex || ex.length < 3) return;
+          const escapedEx = escapeHtml(ex);
+          const safeRegex = escapedEx.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          html = html.replace(new RegExp(safeRegex, 'i'), `<span class="hl-${idx}" title="${escapeHtml(item.structure)}">$&</span>`);
+        });
+      });
+      return html;
+    }
+
+    function formatRedTags(str) {
+      return escapeHtml(str).replace(/&lt;RED&gt;([\s\S]*?)&lt;\/RED&gt;/g, '<span class="red-insert">$1</span>');
+    }
+
+    checkBtn.addEventListener('click', async () => {
+      errorBox.style.display = 'none';
+      resultsEl.style.display = 'none';
+
+      if (!writingEl.value.trim()) {
+        errorBox.textContent = 'Please paste or type your writing first.';
+        errorBox.style.display = 'block';
+        return;
+      }
+
+      checkBtn.disabled = true;
+      checkBtn.textContent = 'Checking your writing...';
+
+      try {
+        const res = await fetch('/api/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            format: formatEl.value,
+            title: titleEl.value.trim(),
+            prompt: promptEl.value.trim(),
+            text: writingEl.value.trim(),
+            passcode: passcodeEl.value.trim()
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Something went wrong.');
+        }
+
+        // Render Pass/Fail Banner
+        const banner = document.getElementById('resultBanner');
+        banner.className = 'result-banner ' + (data.passed ? 'result-pass' : 'result-fail');
+        banner.innerHTML = `
+          <div>
+            <div class="verdict">${data.passed ? 'PASS' : 'FAIL'}</div>
+            <div>${data.passed ? 'Great job! You scored at least 3/5 in all 5 criteria.' : 'Keep practicing! You need at least 3/5 in every criterion to pass.'}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:1.3rem; font-weight:800;">${data.totalScore} / 25</div>
+            <div style="font-size:0.85rem;">${data.wordCount} words</div>
+          </div>
+        `;
+
+        // Render 5-Criteria Scoreboard
+        const labels = [
+          ['format', 'Format'],
+          ['wordCount', 'Word Count'],
+          ['tone', 'Tone'],
+          ['vocabulary', 'Vocabulary'],
+          ['grammar', 'Grammar']
+        ];
+        const scoresGrid = document.getElementById('scoresGrid');
+        scoresGrid.innerHTML = labels.map(([key, label]) => {
+          const item = (data.scores && data.scores[key]) || { score: 0, feedback: '' };
+          const isLow = Number(item.score) < 3;
+          return `
+            <div class="score-card ${isLow ? 'low' : ''}">
+              <div class="score-header">
+                <span>${label}</span>
+                <span class="score-num">${item.score}/5</span>
+              </div>
+              <div class="score-fb">${escapeHtml(item.feedback)}</div>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('overallFeedback').textContent = data.overallFeedback || '';
+
+        // Side-by-side
+        document.getElementById('originalOut').textContent = writingEl.value.trim();
+        document.getElementById('correctedOut').innerHTML = highlightGrammar(data.correctedText || '', data.grammarChecklist);
+
+        // Corrections list
+        const corrList = document.getElementById('correctionsList');
+        if (!data.corrections || data.corrections.length === 0) {
+          corrList.innerHTML = '<p style="color:#166534; font-weight:600;">No spelling or grammar errors found!</p>';
+        } else {
+          corrList.innerHTML = data.corrections.map((c, i) => `
+            <div class="correction-item">
+              <strong>${i + 1}.</strong>
+              <span class="del">${escapeHtml(c.original)}</span> &rarr;
+              <span class="ins">${escapeHtml(c.corrected)}</span>
+              <div style="color:var(--muted); margin-top:0.2rem;">${escapeHtml(c.explanation)}</div>
+            </div>
+          `).join('');
+        }
+
+        // 5-Point Grammar Checklist
+        const gramList = document.getElementById('grammarList');
+        gramList.innerHTML = (data.grammarChecklist || []).map((g, idx) => `
+          <div class="grammar-item">
+            <div class="grammar-head">
+              <span class="hl-${idx}">${escapeHtml(g.structure)}</span>
+              <span class="${g.found ? 'tag-ok' : 'tag-miss'}">${g.found ? 'Found' : 'Missing'}</span>
+            </div>
+            ${g.found && g.examples && g.examples.length
+              ? `<div style="margin-top:0.4rem; font-size:0.88rem; color:var(--muted);">Example: "${escapeHtml(g.examples.join('", "'))}"</div>`
+              : ''}
+            ${!g.found && g.missingSuggestion
+              ? `<div style="margin-top:0.4rem; font-size:0.9rem;"><strong>Suggestion:</strong> ${formatRedTags(g.missingSuggestion)}</div>`
+              : ''}
+          </div>
+        `).join('');
+
+        resultsEl.style.display = 'block';
+        resultsEl.scrollIntoView({ behavior: 'smooth' });
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.style.display = 'block';
+      } finally {
+        checkBtn.disabled = false;
+        checkBtn.textContent = 'Check Writing';
+      }
+    });
+  </script>
+</body>
+</html>
